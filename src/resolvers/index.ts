@@ -10,12 +10,6 @@ import type {
     AsignaturaUpdateInput
 } from "../models/types";
 
-// =====================================================
-// FUNCIONES AUXILIARES
-// =====================================================
-
-// GraphQL manda los IDs como string; Mongo necesita ObjectId.
-// Un ObjectId válido son exactamente 24 caracteres hexadecimales.
 const toObjectId = (id: string): ObjectId => {
     if (!/^[0-9a-fA-F]{24}$/.test(id)) {
         throw new GraphQLError(`ID no válido: ${id}`);
@@ -23,12 +17,10 @@ const toObjectId = (id: string): ObjectId => {
     return new ObjectId(id);
 };
 
-// Convierte una lista de strings en ObjectId y elimina repetidos
 const toObjectIds = (ids: string[]): ObjectId[] => {
     return [...new Set(ids)].map(toObjectId);
 };
 
-// Quita los campos null/undefined para no pisar datos con $set
 const sinNulos = <T extends object>(obj: T): { [K in keyof T]?: NonNullable<T[K]> } => {
     return Object.fromEntries(
         Object.entries(obj).filter(([, valor]) => valor !== null && valor !== undefined)
@@ -51,18 +43,10 @@ const checkAlumnosExisten = async (ids: ObjectId[]) => {
     }
 };
 
-// =====================================================
-// RESOLVERS
-// =====================================================
-
 export const resolvers = {
 
-    // -------------------------------------------------
-    // QUERIES
-    // -------------------------------------------------
     Query: {
 
-        // ----- Alumnos -----
         alumnos: async () => {
             return await getAlumnosCollection().find().toArray();
         },
@@ -75,7 +59,6 @@ export const resolvers = {
             return await getAlumnosCollection().find({ edad: args.edad }).toArray();
         },
 
-        // ----- Asignaturas -----
         asignaturas: async () => {
             return await getAsignaturasCollection().find().toArray();
         },
@@ -88,7 +71,6 @@ export const resolvers = {
             return await getAsignaturasCollection().find({ curso: args.curso }).toArray();
         },
 
-        // ----- Consultas relacionadas -----
         alumnosPorAsignatura: async (_: unknown, args: { asignaturaId: string }) => {
             const asignatura = await getAsignaturasCollection().findOne({
                 _id: toObjectId(args.asignaturaId)
@@ -112,12 +94,8 @@ export const resolvers = {
         }
     },
 
-    // -------------------------------------------------
-    // MUTATIONS
-    // -------------------------------------------------
     Mutation: {
 
-        // ================= ALUMNOS =================
 
         crearAlumno: async (_: unknown, args: { input: AlumnoInput }) => {
             const alumnos = getAlumnosCollection();
@@ -135,7 +113,6 @@ export const resolvers = {
                 asignaturas: asignaturaIds
             });
 
-            // Mantener la relación en el otro lado
             if (asignaturaIds.length > 0) {
                 await asignaturas.updateMany(
                     { _id: { $in: asignaturaIds } },
@@ -157,7 +134,6 @@ export const resolvers = {
             const { asignaturas: nuevasAsignaturas, ...datos } = args.input;
             const cambios: Partial<AlumnoModel> = sinNulos(datos);
 
-            // Si se cambian las asignaturas, hay que actualizar también las asignaturas afectadas
             if (nuevasAsignaturas) {
                 const nuevasIds = toObjectIds(nuevasAsignaturas);
                 await checkAsignaturasExisten(nuevasIds);
@@ -184,7 +160,6 @@ export const resolvers = {
                 cambios.asignaturas = nuevasIds;
             }
 
-            // $set vacío da error en Mongo, así que si no hay nada que cambiar devolvemos tal cual
             if (Object.keys(cambios).length === 0) return actual;
 
             return await alumnos.findOneAndUpdate(
@@ -199,7 +174,6 @@ export const resolvers = {
 
             const eliminado = await getAlumnosCollection().findOneAndDelete({ _id: id });
 
-            // Quitar al alumno de todas las asignaturas donde estaba matriculado
             if (eliminado) {
                 await getAsignaturasCollection().updateMany(
                     { alumnos: id },
@@ -210,7 +184,6 @@ export const resolvers = {
             return eliminado;
         },
 
-        // ================= ASIGNATURAS =================
 
         crearAsignatura: async (_: unknown, args: { input: AsignaturaInput }) => {
             const alumnos = getAlumnosCollection();
@@ -289,7 +262,6 @@ export const resolvers = {
 
             const eliminada = await getAsignaturasCollection().findOneAndDelete({ _id: id });
 
-            // Quitar la asignatura de todos los alumnos que la tenían
             if (eliminada) {
                 await getAlumnosCollection().updateMany(
                     { asignaturas: id },
@@ -300,7 +272,6 @@ export const resolvers = {
             return eliminada;
         },
 
-        // ================= MATRÍCULAS =================
 
         matricularAlumno: async (_: unknown, args: { alumnoId: string, asignaturaId: string }) => {
             const alumnos = getAlumnosCollection();
@@ -316,7 +287,6 @@ export const resolvers = {
                 throw new GraphQLError("La asignatura no existe");
             }
 
-            // $addToSet evita duplicados si ya estaba matriculado
             await alumnos.updateOne({ _id: alumnoId }, { $addToSet: { asignaturas: asignaturaId } });
             await asignaturas.updateOne({ _id: asignaturaId }, { $addToSet: { alumnos: alumnoId } });
 
@@ -344,11 +314,6 @@ export const resolvers = {
         }
     },
 
-    // -------------------------------------------------
-    // RESOLVERS DE CAMPO
-    // GraphQL pide "asignaturas" dentro de un alumno (y "alumnos" dentro de una asignatura):
-    // en Mongo solo hay ids, así que aquí los convertimos en documentos completos.
-    // -------------------------------------------------
     AlumnoT: {
         asignaturas: async (parent: AlumnoModel) => {
             return await getAsignaturasCollection()
