@@ -1,8 +1,5 @@
 import type { ObjectId } from "mongodb";
 
-// ===== Documentos tal y como se guardan en MongoDB =====
-// Las relaciones se guardan como listas de ObjectId (en AMBOS lados)
-
 export type AlumnoModel = {
     _id?: ObjectId,
     nombre: string,
@@ -18,8 +15,6 @@ export type AsignaturaModel = {
     curso: number,
     alumnos: ObjectId[]
 };
-
-// ===== Inputs que llegan desde GraphQL (los IDs llegan como string) =====
 
 export type AlumnoInput = {
     nombre: string,
