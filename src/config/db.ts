@@ -1,7 +1,6 @@
 import { Collection, MongoClient } from "mongodb";
 import type { AlumnoModel, AsignaturaModel } from "../models/types";
 
-// Sustituye USUARIO y PASSWORD por los de tu usuario de Atlas
 const client = new MongoClient("mongodb+srv://alumno:Alumno1@cluster0.v1yo32q.mongodb.net/");
 
 let alumnosCollection: Collection<AlumnoModel>;
